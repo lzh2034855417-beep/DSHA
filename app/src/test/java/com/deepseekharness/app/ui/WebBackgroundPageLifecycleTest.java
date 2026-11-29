@@ -180,7 +180,7 @@ public final class WebBackgroundPageLifecycleTest {
   }
 
   public static final class Page extends WebView {
-    int destroyed, navigations;
+    int destroyed, navigations, stateSaves;
 
     Page(Context context) {
       super(context);
@@ -196,6 +196,14 @@ public final class WebBackgroundPageLifecycleTest {
     public void loadUrl(String url) {
       navigations++;
       super.loadUrl(url);
+    }
+
+    @Override
+    public android.webkit.WebBackForwardList saveState(android.os.Bundle state) {
+      // 将现场的destroyed WebView警告变成明确失败，禁止测试静默接受旧页面调用。
+      if (destroyed != 0) throw new IllegalStateException("state save after renderer retirement");
+      stateSaves++;
+      return super.saveState(state);
     }
   }
 
@@ -368,6 +376,55 @@ public final class WebBackgroundPageLifecycleTest {
     assertEquals(ORIGINAL, retained.pageSession.identity());
     assertEquals(0, replacement.destroyed);
     replacement.destroy();
+  }
+
+  @Test
+  public void stoppedHostRendererCallbackCannotLeaveADeadViewForStateSave() throws Exception {
+    var stored = createWithKeeperPage();
+    var client = page.getWebViewClient();
+    lifecycle.saveInstanceState(new android.os.Bundle());
+    assertEquals("健康页面必须实际经过状态保存入口", 1, page.stateSaves);
+    lifecycle.pause().stop();
+    assertTrue(client.onRenderProcessGone(page, rendererExit(false)));
+    int savedBefore = page.stateSaves;
+    lifecycle.saveInstanceState(new android.os.Bundle());
+    lifecycle.restart().start().resume().visible();
+    assertEquals("状态保存不能调用已退役页面", savedBefore, page.stateSaves);
+    assertNull(stored.view);
+    assertNull(org.robolectric.util.ReflectionHelpers.getField(browser, "webView"));
+    assertNull(page.getParent());
+    assertEquals(1, page.destroyed);
+    assertEquals(View.VISIBLE, browser.findViewById(R.id.web_error_panel).getVisibility());
+    assertEquals("页面退出不能终止健康服务", ORIGINAL, Controller.ready);
+    assertFalse(Controller.exited);
+    assertEquals(1, page.navigations);
+  }
+
+  @Test
+  public void rendererDeathInSystemReclaimGapCannotBeAdoptedByTheNextOwner() throws Exception {
+    var stored = createWithKeeperPage();
+    lifecycle.pause().stop().destroy();
+    created = false;
+    var staleClient = page.getWebViewClient();
+    assertTrue(staleClient instanceof WebPreviewActivity.RetainedRendererClient);
+    assertTrue(staleClient.onRenderProcessGone(page, rendererExit(true)));
+    assertEquals(1, page.destroyed);
+    assertNull(keeper.page());
+
+    // 这里只验证跨owner交接，不伪造鉴权成功或把空壳当作新页面已加载。
+    var next = Robolectric.buildActivity(Browser.class).get();
+    var fresh = keeper.acquire(next);
+    assertNotSame(stored, fresh);
+    assertNull(fresh.view);
+    assertNull(fresh.pageSession.identity());
+    assertSame(next, fresh.owner.get());
+    assertFalse(fresh.disposed);
+    assertTrue(staleClient.onRenderProcessGone(page, rendererExit(false)));
+    assertSame(fresh, keeper.page());
+    assertFalse(fresh.disposed);
+    assertEquals(1, page.destroyed);
+    assertEquals(ORIGINAL, Controller.ready);
+    assertFalse(Controller.exited);
   }
 
   @Test
@@ -626,3 +683,4 @@ public final class WebBackgroundPageLifecycleTest {
     assertEquals(BrowserPageKeeper.REASON_TASK_REMOVED, keeper.lastRetiredReason());
   }
 }
+
