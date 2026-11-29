@@ -683,4 +683,3 @@ public final class WebBackgroundPageLifecycleTest {
     assertEquals(BrowserPageKeeper.REASON_TASK_REMOVED, keeper.lastRetiredReason());
   }
 }
-
