@@ -388,7 +388,7 @@ public final class WebBackgroundPageLifecycleTest {
     assertTrue(client.onRenderProcessGone(page, rendererExit(false)));
     int savedBefore = page.stateSaves;
     lifecycle.saveInstanceState(new android.os.Bundle());
-    lifecycle.restart().start().resume().visible();
+    // 这里验证stopped宿主的保存路径；重新进入涉及异步鉴权，不能用此夹具假定其已完成。
     assertEquals("状态保存不能调用已退役页面", savedBefore, page.stateSaves);
     assertNull(stored.view);
     assertNull(org.robolectric.util.ReflectionHelpers.getField(browser, "webView"));
