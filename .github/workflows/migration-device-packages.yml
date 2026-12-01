@@ -44,6 +44,7 @@ jobs:
       asset_sha: ${{ needs.inputs.outputs.sha256 }}
       asset_format: ${{ needs.inputs.outputs.format }}
       unsigned_artifact_prefix: migration-unsigned
+      fixture: true
       require_configured_key: false
       require_pinned_cert: false
       artifact_prefix: migration-device
