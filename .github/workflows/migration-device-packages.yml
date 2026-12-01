@@ -1,0 +1,50 @@
+name: Migration device packages
+
+# Verification branch only. Parent 0e28c64 is PR290's product source;
+# this commit adds only this workflow. No tags, releases or production keys.
+on:
+  push:
+    branches: [codex/migration-device-packages-20261201]
+permissions:
+  contents: read
+concurrency:
+  group: migration-device-packages-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  inputs:
+    uses: ./.github/workflows/_node-inputs.yml
+    with:
+      rebuild_runtime: true
+      artifact: migration-package-inputs
+  lint:
+    needs: inputs
+    uses: ./.github/workflows/_node-lint.yml
+    with:
+      handoff: ${{ needs.inputs.outputs.artifact }}
+      artifact: migration-package-lint
+  unsigned:
+    needs: inputs
+    uses: ./.github/workflows/_node-test-packages.yml
+    with:
+      variants: debug+dev
+      release_identity: mod
+      handoff: ${{ needs.inputs.outputs.artifact }}
+      fixture: true
+      asset_sha: ${{ needs.inputs.outputs.sha256 }}
+      asset_format: ${{ needs.inputs.outputs.format }}
+      unsigned_only: true
+      artifact_prefix: migration-unsigned
+  signed:
+    needs: [inputs, lint, unsigned]
+    uses: ./.github/workflows/_node-test-packages.yml
+    with:
+      variants: debug+dev
+      release_identity: mod
+      handoff: ${{ needs.inputs.outputs.artifact }}
+      asset_sha: ${{ needs.inputs.outputs.sha256 }}
+      asset_format: ${{ needs.inputs.outputs.format }}
+      unsigned_artifact_prefix: migration-unsigned
+      require_configured_key: false
+      require_pinned_cert: false
+      artifact_prefix: migration-device
+      retention_days: 7
