@@ -1,0 +1,42 @@
+name: Startup identity device test package
+
+# 仅用于 PR295 设备验收；产品提交 c4befa6 与本分支只差此构建入口。
+# 不发布，不读取正式或配置测试证书；临时测试签名仅供全新安装。
+on:
+  push:
+    branches: [codex/startup-device-packages-20261211]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: startup-device-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  inputs:
+    uses: ./.github/workflows/_node-inputs.yml
+    with:
+      rebuild_runtime: true
+      artifact: startup-device-inputs
+  lint:
+    needs: inputs
+    uses: ./.github/workflows/_node-lint.yml
+    with:
+      handoff: ${{ needs.inputs.outputs.artifact }}
+      artifact: startup-device-lint
+  package:
+    needs: [inputs, lint]
+    uses: ./.github/workflows/_node-test-packages.yml
+    with:
+      variants: test
+      release_identity: upstream
+      handoff: ${{ needs.inputs.outputs.artifact }}
+      fixture: true
+      asset_sha: ${{ needs.inputs.outputs.sha256 }}
+      asset_format: ${{ needs.inputs.outputs.format }}
+      unit_tests_run: false
+      patch_chains_run: false
+      require_configured_key: false
+      require_pinned_cert: false
+      artifact_prefix: startup-device
+      apk_name_prefix: dsha-startup
+      retention_days: 14
