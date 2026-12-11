@@ -1295,6 +1295,7 @@
     "app/src/test/java/com/deepseekharness/app/ui/WebFileActionsBindingTest.java",
     "app/src/test/java/com/deepseekharness/app/ui/WebFullscreenUiImeDispatchTest.java",
     "app/src/test/java/com/deepseekharness/app/ui/WebFullscreenUiImeTest.java",
+    "app/src/test/java/com/deepseekharness/app/ui/WebKeyboardConfigurationTest.java",
     "app/src/test/java/com/deepseekharness/app/ui/WebPageBootOverlayTest.java",
     "app/src/test/java/com/deepseekharness/app/ui/WebPageScriptsTest.java",
     "app/src/test/java/com/deepseekharness/app/ui/WebUploadChooserTest.java",

@@ -20,8 +20,11 @@ public class WebKeyboardConfigurationTest {
     assertNotNull("必须定位生产清单", root);
     var factory = DocumentBuilderFactory.newInstance();
     factory.setNamespaceAware(true);
-    var nodes = factory.newDocumentBuilder().parse(root.resolve("app/src/main/AndroidManifest.xml").toFile())
-        .getElementsByTagName("activity");
+    var nodes =
+        factory
+            .newDocumentBuilder()
+            .parse(root.resolve("app/src/main/AndroidManifest.xml").toFile())
+            .getElementsByTagName("activity");
     String ns = "http://schemas.android.com/apk/res/android";
     for (int i = 0; i < nodes.getLength(); i++) {
       Element node = (Element) nodes.item(i);
@@ -34,8 +37,11 @@ public class WebKeyboardConfigurationTest {
   @Test
   public void hardwareKeyboardChangesStayInTheExistingWebHost() throws Exception {
     Set<String> actual = flags(".ui.WebPreviewActivity");
-    assertTrue("网页宿主必须处理硬件键盘三项变化", actual.containsAll(Set.of("keyboard", "keyboardHidden", "navigation")));
-    assertTrue(actual.containsAll(Set.of("screenSize", "smallestScreenSize", "screenLayout", "orientation")));
+    assertTrue(
+        "网页宿主必须处理硬件键盘三项变化", actual.containsAll(Set.of("keyboard", "keyboardHidden", "navigation")));
+    assertTrue(
+        actual.containsAll(
+            Set.of("screenSize", "smallestScreenSize", "screenLayout", "orientation")));
   }
 
   @Test
