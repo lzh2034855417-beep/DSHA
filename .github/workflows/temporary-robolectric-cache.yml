@@ -1,0 +1,35 @@
+name: Issue303 canonical Java
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  normalize:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-toolchain
+        with:
+          gradle-cache: 'false'
+      - name: Produce exact locked formatter output
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, urllib.request
+          from pathlib import Path
+          lock = json.loads(Path('tools/java-format.lock.json').read_text())
+          with urllib.request.urlopen(lock['releaseArtifactUrl'], timeout=60) as response:
+              data = response.read(lock['size'] + 1)
+          if len(data) != lock['size'] or hashlib.sha256(data).hexdigest() != lock['sha256'] or hashlib.sha1(data).hexdigest() != lock['publishedSha1']:
+              raise SystemExit('FORMAT_RELEASE_DIGEST_MISMATCH')
+          jar = Path('app/build/java-format') / lock['artifact']
+          jar.parent.mkdir(parents=True, exist_ok=True)
+          jar.write_bytes(data)
+          PY
+          python3 tools/format-java.py --write --files app/src/main/java/com/deepseekharness/app/ui/WebPreviewActivity.java app/src/test/java/com/deepseekharness/app/ui/WebBackgroundPageLifecycleTest.java
+          tar -czf issue303-canonical.tgz app/src/main/java/com/deepseekharness/app/ui/WebPreviewActivity.java app/src/test/java/com/deepseekharness/app/ui/WebBackgroundPageLifecycleTest.java
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: issue303-canonical
+          path: issue303-canonical.tgz
