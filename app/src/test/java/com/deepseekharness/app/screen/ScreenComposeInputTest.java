@@ -71,6 +71,7 @@ public final class ScreenComposeInputTest {
   private final AtomicInteger writes = new AtomicInteger();
   private String received;
   private String tree, node;
+  private ScreenSemanticNode observed;
 
   @Before public void prepare() {
     Focus.input = null;
@@ -114,7 +115,8 @@ public final class ScreenComposeInputTest {
     context = new ScreenRequestContext(broker, request, () -> true, connection, true);
     nodes = new ScreenNodeLeaseStore<>(() -> 100L, ScreenSemanticNode::close);
     tree = nodes.begin(context.target(), context.serviceEpoch(), context.ownerIdentity());
-    node = nodes.add(new ScreenSemanticNode(editor));
+    observed = new ScreenSemanticNode(editor);
+    node = nodes.add(observed);
     executor = new ScreenActionExecutor(null, new ScreenObservationLedger(() -> 100L), nodes);
     assertNull(root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT));
   }
@@ -158,7 +160,8 @@ public final class ScreenComposeInputTest {
   }
 
   @Test public void changedSemanticIdentityRefusesBeforeDispatch() throws Exception {
-    editor.setText("changed after observation");
+    // 刷新后的句柄由平台提供；这里直接模拟该句柄语义已变，而非修改另一份复制快照。
+    observed.node.setText("changed after observation");
     assertEquals("STALE_NODE", executor.execute(context, "input", explicit()).getString("code"));
     assertEquals(0, writes.get()); assertFalse(context.submitted());
   }
@@ -225,5 +228,12 @@ public final class ScreenComposeInputTest {
     assertEquals("INVALID_NODE_REFERENCE", executor.execute(context, "input",
         new JSONObject().put("text", "fixture").put("nodeId", node)).getString("code"));
     assertEquals(0, writes.get()); assertFalse(context.submitted());
+  }
+  @Test public void explicitNodeLeaseCannotBeReplayed() throws Exception {
+    JSONObject first = executor.execute(context, "input", explicit());
+    assertTrue(first.toString(), first.getBoolean("actionAccepted"));
+    assertFalse(first.getBoolean("effectVerified"));
+    assertEquals("STALE_NODE", executor.execute(context, "input", explicit()).getString("code"));
+    assertEquals(1, writes.get());
   }
 }
