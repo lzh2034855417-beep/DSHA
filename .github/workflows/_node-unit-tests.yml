@@ -113,7 +113,18 @@ jobs:
           FORKS: ${{ inputs.forks }}
         run: |
           set -euf
-          args=(:app:testStandardDebugUnitTest --no-daemon --max-workers=2)
+          # Maven Central 主站429；仅临时runner切官方Google镜像，版本与校验不变。
+          mirror="$RUNNER_TEMP/issue266-maven.init.gradle"
+          cat > "$mirror" <<'GROOVY'
+          settingsEvaluated { settings ->
+            settings.dependencyResolutionManagement.repositories.each { repo ->
+              if (repo instanceof org.gradle.api.artifacts.repositories.MavenArtifactRepository && repo.url.toString().startsWith('https://repo.maven.apache.org/maven2')) {
+                repo.setUrl('https://maven-central.storage-download.googleapis.com/maven2/')
+              }
+            }
+          }
+          GROOVY
+          args=(:app:testStandardDebugUnitTest --no-daemon --max-workers=2 --init-script "$mirror")
           case "$MODE" in
             full) args+=(-Pdsha.sourceOnlyTests=false) ;;
             source-only) args+=(-Pdsha.sourceOnlyTests=true -x :app:prepareStandardAssets -x :app:prepareRecoveryAssets) ;;
