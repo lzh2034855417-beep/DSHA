@@ -19,8 +19,8 @@ jobs:
         if: always()
         with:
           name: issue266-mcp
-          path: issue266-mcp.txt  normalize-inputs:
-    if: github.event_name == 'workflow_dispatch' && inputs.normalize
+          path: issue266-mcp.txt
+  normalize-inputs:
     uses: ./.github/workflows/_node-inputs.yml
     with:
       rebuild_runtime: true
