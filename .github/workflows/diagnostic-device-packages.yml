@@ -1,0 +1,42 @@
+name: Startup diagnostics device test package
+
+# PR308 验收入口；与产品提交52992cc只差此文件。
+# 不发布，不传任何Secrets；临时测试证书仅供全新安装。
+on:
+  push:
+    branches: [codex/diagnostic-device-packages-20261212]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: diagnostic-device-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  inputs:
+    uses: ./.github/workflows/_node-inputs.yml
+    with:
+      rebuild_runtime: true
+      artifact: diagnostic-device-inputs
+  lint:
+    needs: inputs
+    uses: ./.github/workflows/_node-lint.yml
+    with:
+      handoff: ${{ needs.inputs.outputs.artifact }}
+      artifact: diagnostic-device-lint
+  package:
+    needs: [inputs, lint]
+    uses: ./.github/workflows/_node-test-packages.yml
+    with:
+      variants: test
+      release_identity: mod
+      handoff: ${{ needs.inputs.outputs.artifact }}
+      fixture: true
+      asset_sha: ${{ needs.inputs.outputs.sha256 }}
+      asset_format: ${{ needs.inputs.outputs.format }}
+      unit_tests_run: false
+      patch_chains_run: false
+      require_configured_key: false
+      require_pinned_cert: false
+      artifact_prefix: diagnostic-device
+      apk_name_prefix: dsha-diagnostic
+      retention_days: 14
