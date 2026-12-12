@@ -64,8 +64,10 @@ public final class ScreenActionExecutor {
         int action;
         Bundle bundle = null;
         // 无焦点语义编辑器必须由调用方绑定观察过的节点，不能按面积或位置猜测。
-        boolean explicitInput = operation.equals("input") && (args.has("treeId") || args.has("nodeId"));
-        if (explicitInput && (args.optString("treeId").isEmpty() || args.optString("nodeId").isEmpty()))
+        boolean explicitInput =
+            operation.equals("input") && (args.has("treeId") || args.has("nodeId"));
+        if (explicitInput
+            && (args.optString("treeId").isEmpty() || args.optString("nodeId").isEmpty()))
           return ScreenReply.refused("INVALID_NODE_REFERENCE");
         if (operation.equals("node") || explicitInput) {
           leased =
@@ -77,7 +79,10 @@ public final class ScreenActionExecutor {
                   context.ownerIdentity());
           if (leased == null) return ScreenReply.refused("STALE_NODE");
           target = leased.node;
-          action = explicitInput ? AccessibilityNodeInfo.ACTION_SET_TEXT : ScreenNodeActions.action(args.optString("action"));
+          action =
+              explicitInput
+                  ? AccessibilityNodeInfo.ACTION_SET_TEXT
+                  : ScreenNodeActions.action(args.optString("action"));
           if (action < 0) return ScreenReply.refused("INVALID_NODE_ACTION");
           if (action == AccessibilityNodeInfo.ACTION_SET_TEXT) bundle = text(args);
         } else if (operation.equals("tapText")) {
