@@ -155,7 +155,6 @@ assert.equal(replies.find(r=>r.id===3).error.code,-32800);
 assert.equal(stderr,'');
 console.log('Android Computer Use: 12 tools; screenshot metadata/credential, existing image responses, real local HTTP for tap/double/long/swipe/node scroll, UNKNOWN no-replay paths, bounds, rejection, discovery and cancellation passed; no device command was sent.');
 
-
 // #266：Compose 无 FOCUS_INPUT 时由调用方明确指定已观察节点，不能猜目标。
 assert.doesNotThrow(()=>validate(byName('android_type'),{text:'fixture',treeId:'observed-tree',nodeId:'observed-editor'}));
 assert.deepEqual(tools.find(t=>t.name==='android_type').inputSchema.required,['text']);
@@ -186,3 +185,4 @@ await assert.rejects(call('android_type',{text:'fixture',treeId:'partial'},signa
   async fetch(){throw Error('must not dispatch partial credentials');},
 }));
 assert.equal(invalidReads,0);
+console.log('#266: paired explicit editor schema, HTTP forwarding and partial-reference rejection passed; no device command was sent.');
