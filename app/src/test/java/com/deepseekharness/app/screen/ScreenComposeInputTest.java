@@ -37,7 +37,7 @@ import org.robolectric.shadows.ShadowAccessibilityWindowInfo;
 /** 无焦点标记的节点夹具；运行真实执行器/租约/broker，不模拟真实 Compose 或 IME。 */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34, manifest = Config.NONE, application = android.app.Application.class,
-    shadows = ScreenComposeInputTest.Windows.class)
+    shadows = {ScreenComposeInputTest.Windows.class, ScreenComposeInputTest.Focus.class})
 public final class ScreenComposeInputTest {
   private static final String PACKAGE = "org.example.compose";
   private static final int WINDOW = 41;
@@ -52,11 +52,20 @@ public final class ScreenComposeInputTest {
     }
   }
 
+  @Implements(AccessibilityNodeInfo.class)
+  public static class Focus extends ShadowAccessibilityNodeInfo {
+    static AccessibilityNodeInfo input;
+    @Implementation protected AccessibilityNodeInfo findFocus(int kind) {
+      return kind == AccessibilityNodeInfo.FOCUS_INPUT && input != null
+          ? AccessibilityNodeInfo.obtain(input) : null;
+    }
+  }
   private DshaAccessibilityService service;
   private AccessibilityNodeInfo root, editor;
   private ScreenRequestContext context;
   private CapabilityRequest request;
   private CapabilityBroker broker;
+  private ScreenConnectionEpoch<DshaAccessibilityService> connection;
   private ScreenNodeLeaseStore<ScreenSemanticNode> nodes;
   private ScreenActionExecutor executor;
   private final AtomicInteger writes = new AtomicInteger();
@@ -64,6 +73,7 @@ public final class ScreenComposeInputTest {
   private String tree, node;
 
   @Before public void prepare() {
+    Focus.input = null;
     service = Robolectric.buildService(DshaAccessibilityService.class).get();
     var window = AccessibilityWindowInfo.obtain();
     ShadowAccessibilityWindowInfo w = Shadow.extract(window);
@@ -94,14 +104,14 @@ public final class ScreenComposeInputTest {
     Shadow.<ShadowAccessibilityNodeInfo>extract(root).addChild(editor);
     w.setRoot(root); Windows.source = window;
     broker = new CapabilityBroker(() -> 100L);
-    var connection = new ScreenConnectionEpoch<DshaAccessibilityService>();
+    connection = new ScreenConnectionEpoch<DshaAccessibilityService>();
     connection.connect(service);
     request = CapabilityRequest.create("screen", "input",
         new RuntimeSnapshot.Epoch("fixture-install", 7, "fixture-runtime"),
         "fixture-install", "fixture-bridge", new ScreenTargetEvidence(0, WINDOW, PACKAGE),
         3, broker.epoch("screen"), 1000);
     assertTrue(broker.authorize(request));
-    context = new ScreenRequestContext(broker, request, () -> true, connection);
+    context = new ScreenRequestContext(broker, request, () -> true, connection, true);
     nodes = new ScreenNodeLeaseStore<>(() -> 100L, ScreenSemanticNode::close);
     tree = nodes.begin(context.target(), context.serviceEpoch(), context.ownerIdentity());
     node = nodes.add(new ScreenSemanticNode(editor));
@@ -109,7 +119,7 @@ public final class ScreenComposeInputTest {
     assertNull(root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT));
   }
 
-  @After public void cleanup() { nodes.clear(); Windows.source = null; }
+  @After public void cleanup() { nodes.clear(); Windows.source = null; Focus.input = null; }
 
   private JSONObject explicit() throws Exception {
     return new JSONObject().put("text", "fixture prompt").put("treeId", tree).put("nodeId", node);
@@ -178,6 +188,42 @@ public final class ScreenComposeInputTest {
     tree = nodes.begin(context.target(), context.serviceEpoch(), context.ownerIdentity());
     node = nodes.add(new ScreenSemanticNode(editor));
     assertEquals("INPUT_NOT_EDITABLE", executor.execute(context, "input", explicit()).getString("code"));
+    assertEquals(0, writes.get()); assertFalse(context.submitted());
+  }
+  @Test public void legacyFocusedEditorStillAcceptsText() throws Exception {
+    Focus.input = editor;
+    JSONObject result = executor.execute(context, "input", new JSONObject().put("text", "focused fixture"));
+    assertTrue(result.toString(), result.getBoolean("actionAccepted"));
+    assertFalse(result.getBoolean("effectVerified"));
+    assertEquals(1, writes.get());
+    assertEquals("focused fixture", received);
+  }
+
+  @Test public void brokerRevocationPreventsDispatch() throws Exception {
+    broker.cancel(request);
+    assertThrows(DshaAccessibilityService.TargetChangedException.class,
+        () -> executor.execute(context, "input", explicit()));
+    assertEquals(0, writes.get()); assertFalse(context.submitted());
+  }
+
+  @Test public void connectionRevocationPreventsDispatch() throws Exception {
+    connection.revoke();
+    assertThrows(DshaAccessibilityService.TargetChangedException.class,
+        () -> executor.execute(context, "input", explicit()));
+    assertEquals(0, writes.get()); assertFalse(context.submitted());
+  }
+
+  @Test public void changedWindowPreventsDispatch() throws Exception {
+    Shadow.<ShadowAccessibilityWindowInfo>extract(Windows.source).setId(WINDOW + 1);
+    assertThrows(DshaAccessibilityService.TargetChangedException.class,
+        () -> executor.execute(context, "input", explicit()));
+    assertEquals(0, writes.get()); assertFalse(context.submitted());
+  }
+
+  @Test public void incompleteTreeReferenceDoesNotFallBackToFocus() throws Exception {
+    Focus.input = editor;
+    assertEquals("INVALID_NODE_REFERENCE", executor.execute(context, "input",
+        new JSONObject().put("text", "fixture").put("nodeId", node)).getString("code"));
     assertEquals(0, writes.get()); assertFalse(context.submitted());
   }
 }
