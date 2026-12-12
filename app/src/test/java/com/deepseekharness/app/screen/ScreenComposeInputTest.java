@@ -141,7 +141,8 @@ public final class ScreenComposeInputTest {
   }
 
   @Test public void changedOwnerCannotConsumeObservedNode() throws Exception {
-    nodes.begin(context.target(), context.serviceEpoch(), "other-owner");
+    tree = nodes.begin(context.target(), context.serviceEpoch(), "other-owner");
+    node = nodes.add(new ScreenSemanticNode(editor));
     assertEquals("STALE_NODE", executor.execute(context, "input", explicit()).getString("code"));
     assertEquals(0, writes.get()); assertFalse(context.submitted());
   }
@@ -162,6 +163,21 @@ public final class ScreenComposeInputTest {
 
   @Test public void incompleteNodeReferenceDoesNotFallBackToFocus() throws Exception {
     assertEquals("INVALID_NODE_REFERENCE", executor.execute(context, "input", new JSONObject().put("text", "fixture").put("treeId", tree)).getString("code"));
+    assertEquals(0, writes.get()); assertFalse(context.submitted());
+  }
+  @Test public void explicitInputNeverSelectsPasswordNode() throws Exception {
+    editor.setPassword(true);
+    tree = nodes.begin(context.target(), context.serviceEpoch(), context.ownerIdentity());
+    node = nodes.add(new ScreenSemanticNode(editor));
+    assertEquals("PASSWORD_INPUT_UNAVAILABLE", executor.execute(context, "input", explicit()).getString("code"));
+    assertEquals(0, writes.get()); assertFalse(context.submitted());
+  }
+
+  @Test public void textActionDoesNotMakeNonEditableNodeAnInputTarget() throws Exception {
+    editor.setEditable(false);
+    tree = nodes.begin(context.target(), context.serviceEpoch(), context.ownerIdentity());
+    node = nodes.add(new ScreenSemanticNode(editor));
+    assertEquals("INPUT_NOT_EDITABLE", executor.execute(context, "input", explicit()).getString("code"));
     assertEquals(0, writes.get()); assertFalse(context.submitted());
   }
 }
