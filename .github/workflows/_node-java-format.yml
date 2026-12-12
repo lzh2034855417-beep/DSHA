@@ -24,6 +24,20 @@ jobs:
       - uses: ./.github/actions/setup-toolchain
       - name: Verify complete Java formatting gate
         run: |
+          python3 - <<'PY'
+          import hashlib, json, urllib.request
+          from pathlib import Path
+          lock = json.loads(Path('tools/java-format.lock.json').read_text())
+          jar = Path('app/build/java-format') / lock['artifact']
+          if not jar.exists():
+              with urllib.request.urlopen(lock['releaseArtifactUrl'], timeout=60) as response:
+                  data = response.read(lock['size'] + 1)
+              if (len(data) != lock['size'] or hashlib.sha256(data).hexdigest() != lock['sha256']
+                      or hashlib.sha1(data).hexdigest() != lock['publishedSha1']):
+                  raise SystemExit('FORMAT_RELEASE_DIGEST_MISMATCH')
+              jar.parent.mkdir(parents=True, exist_ok=True)
+              jar.write_bytes(data)
+          PY
           python3 - <<'PYCODE'
           import json, subprocess, sys
           from pathlib import Path

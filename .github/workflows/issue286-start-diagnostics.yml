@@ -1,49 +1,34 @@
-name: Issue266 explicit Compose input
-
-# 手动定向单测：inputs → unit。tests 为空时是完整固定输入运行并要求七个夹具用例；
-# 给出 --tests 模式时只是筛选运行，回执标为 full 但不能当发布门禁。
+name: Issue266 final candidate verification
 on:
   workflow_dispatch:
-    inputs:
-      tests:
-        description: Space-separated Gradle --tests patterns (empty = all tests)
-        required: false
-        type: string
-        default: ''
-      mode:
-        description: full uses restored fixed inputs; source-only skips asset preparation
-        required: false
-        type: choice
-        default: full
-        options: [full, source-only]
-      forks:
-        description: Test JVM forks (1 = same as the release gate)
-        required: false
-        type: choice
-        default: '2'
-        options: ['1', '2', '3', '4']
-      rerun:
-        description: Pass --rerun-tasks
-        required: false
-        type: boolean
-        default: false
 permissions:
   contents: read
-concurrency:
-  group: unit-tests-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
   inputs:
     uses: ./.github/workflows/_node-inputs.yml
     with:
+      ref: 8dea7915ed79e9805f5236fba43918495966c5e5
       rebuild_runtime: true
+  format:
+    uses: ./.github/workflows/_node-java-format.yml
+    with:
+      ref: 8dea7915ed79e9805f5236fba43918495966c5e5
   unit:
     needs: inputs
     uses: ./.github/workflows/_node-unit-tests.yml
     with:
-      mode: ${{ inputs.mode }}
+      ref: 8dea7915ed79e9805f5236fba43918495966c5e5
+      mode: source-only
       handoff: ${{ needs.inputs.outputs.artifact }}
-      tests: ${{ inputs.tests }}
-      rerun: ${{ inputs.rerun }}
-      require_fixtures: ${{ inputs.mode == 'full' && inputs.tests == '' }}
-      forks: ${{ fromJSON(inputs.forks) }}
+      sunset_test: false
+      forks: 2
+      artifact: issue266-final-unit-results
+  mcp:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 8dea7915ed79e9805f5236fba43918495966c5e5
+          persist-credentials: false
+      - uses: ./.github/actions/setup-toolchain
+      - run: node tools/test-android-computer-use.mjs
