@@ -1,0 +1,22 @@
+name: Issue266 MCP input contract
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-toolchain
+      - name: Verify actual MCP definitions and HTTP input forwarding
+        run: |
+          set -o pipefail
+          node tools/test-android-computer-use.mjs | tee issue266-mcp.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: issue266-mcp
+          path: issue266-mcp.txt
